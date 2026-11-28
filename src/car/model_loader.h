@@ -65,10 +65,8 @@ static void read_car_geometry(Rd *r, uint32_t version)
         FLAMEP[i] = rd_v3(r);
     }
 
-    if (version >= 2) {
-        for (int i = 0; i < 8; i++) {
-            FLAMED[i] = vnorm(rd_v3(r));
-        }
+    for (int i = 0; i < 8; i++) {
+        FLAMED[i] = version >= 2 ? vnorm(rd_v3(r)) : V(0, 0, -1); /* version 1 has no axes: straight out the back */
     }
 
     STW_C = rd_v3(r);
@@ -124,9 +122,23 @@ static void read_rigs(Rd *r)
 
         g->tab = malloc((size_t)g->ntab * 3 * sizeof(float));
 
+        if (!g->tab) {
+            r->bad = 1;
+            break;
+        }
+
         for (int k = 0; k < g->ntab * 3; k++) {
             g->tab[k] = rd_f(r);
         }
+    }
+}
+
+/* gives back the motion tables of a model that failed to load */
+static void free_rigs(void)
+{
+    for (int i = 0; i < 4; i++) {
+        free(rig[i].tab);
+        rig[i].tab = NULL;
     }
 }
 
@@ -168,27 +180,37 @@ static int parse_car_model(const uint8_t *buf, size_t size)
 
     if (r.bad || groups > (uint32_t)(sizeof car_mesh.groups / sizeof car_mesh.groups[0])) {
         fprintf(stderr, "stuntcar.scm: bad rig\n");
+        free_rigs();
         return 0;
     }
 
     read_mesh_groups(&r, groups);
     uint32_t vertices = rd_u32(&r);
 
-    if (r.bad || r.p + (size_t)vertices * sizeof(Vtx) > r.end) {
+    if (r.bad || vertices > (size_t)(r.end - r.p) / sizeof(Vtx)) {
         fprintf(stderr, "stuntcar.scm: truncated\n");
+        free_rigs();
         return 0;
     }
 
     for (uint32_t i = 0; i < groups; i++) {
         const MGroup *g = &car_mesh.groups[i];
 
-        if (g->first + g->count > vertices || g->corner > 3 || g->link > 1) {
+        if (g->count > vertices || g->first > vertices - g->count || g->corner > 3 || g->link > 1) {
             fprintf(stderr, "stuntcar.scm: bad group\n");
+            free_rigs();
             return 0;
         }
     }
 
     car_mesh.vertices = malloc((size_t)vertices * sizeof(Vtx));
+
+    if (!car_mesh.vertices) {
+        fprintf(stderr, "stuntcar.scm: out of memory\n");
+        free_rigs();
+        return 0;
+    }
+
     memcpy(car_mesh.vertices, r.p, (size_t)vertices * sizeof(Vtx));
     car_mesh.vertex_count = (int)vertices;
     car_mesh.group_count = (int)groups;

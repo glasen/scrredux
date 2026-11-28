@@ -220,7 +220,6 @@ static void ed_move(int dx, int dz, int q)
     editor.track = t;
 }
 
-/* the shortest way back to the first piece: breadth first over single pieces, clear of the track */
 /* a node of the search back to the start: where the road ends after this piece, the node before it, how many pieces */
 typedef struct {
     int e[2][2], prev, depth;

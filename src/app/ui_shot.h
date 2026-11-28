@@ -1,10 +1,8 @@
 /* app/ui_shot.h - scripted menu screenshots (--ui-shot) */
 #pragma once
 
-/* debug: drive the menus and the builder headless with a script of key names, then render one frame:
- * "Down Down Return wait2 text:Bob" (wait N runs N seconds of the game, text: types into a name field) */
 /* waitS: lets the game run for S seconds, a frame at a time */
-static void ui_shot_wait(float seconds)
+static void ui_shot_wait(double seconds)
 {
     int frames = (int)(seconds * 60);
 
@@ -81,7 +79,7 @@ static void ui_shot_fly(const char *args)
 static int ui_shot_token(char *token)
 {
     if (!strncmp(token, "wait", 4)) {
-        ui_shot_wait((float)atof(token + 4));
+        ui_shot_wait(atof(token + 4));
         return 1;
     }
 
@@ -122,8 +120,9 @@ static int ui_shot_token(char *token)
     return 1;
 }
 
-/* --ui-shot FILE SCRIPT: plays the words of SCRIPT as input from the main menu, then writes a screenshot. SCR_AUTO lets
- * the autopilot drive the player's races, SCR_OVERVIEW views the whole track from high up */
+/* --ui-shot FILE SCRIPT: plays the words of SCRIPT as input from the main menu, then writes a screenshot, e.g.
+ * "Down Down Return wait2 text:Bob". SCR_AUTO lets the autopilot drive the player's races, SCR_OVERVIEW views the whole
+ * track from high up */
 static void ui_shot(const char *path, const char *script)
 {
     if (!SDL_Init(SDL_INIT_VIDEO) || gpu_init() != 0 || ensure_targets(1920, 1080) != 0) {
